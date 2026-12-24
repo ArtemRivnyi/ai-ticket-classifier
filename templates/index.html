@@ -344,12 +344,11 @@
                                 <!-- Results -->
                                 <div id="resultContent" class="hidden w-full space-y-8">
 
-                                    <!-- Matched Pattern -->
+                                    <!-- Analysed ticket -->
                                     <div id="highlightedTicketContainer"
                                         class="hidden mb-6 p-4 bg-indigo-50 dark:bg-indigo-900/20 rounded-xl border border-indigo-100 dark:border-indigo-800">
                                         <span
-                                            class="text-xs font-bold tracking-wider text-indigo-500 uppercase mb-1 block">Matched
-                                            Pattern</span>
+                                            class="text-xs font-bold tracking-wider text-indigo-500 uppercase mb-1 block">Your ticket</span>
                                         <p id="highlightedTicketText"
                                             class="text-sm text-indigo-900 dark:text-indigo-200 font-medium"></p>
                                     </div>
@@ -517,7 +516,7 @@
     <script>
         window.DEMO_API_KEY = "{{ demo_api_key }}";
     </script>
-    <script src="/static/js/app.js?v=2.7.0"></script>
+    <script src="/static/js/app.js?v=2.7.1"></script>
 
     <script>
         window.addEventListener('beforeunload', () => {
