@@ -312,16 +312,6 @@ document.addEventListener('DOMContentLoaded', () => {
             document.getElementById('resReqId').textContent = data.request_id || '';
             document.getElementById('resReqId').title = data.request_id || '';
         }
-
-        // Show matched pattern if available
-        if (highlightedTicketContainer && highlightedTicketText) {
-            if (data.matched_pattern) {
-                highlightedTicketContainer.classList.remove('hidden');
-                highlightedTicketText.textContent = data.matched_pattern;
-            } else if (!ticketInput || !ticketInput.value.trim()) {
-                highlightedTicketContainer.classList.add('hidden');
-            }
-        }
     }
 
     // History Management
