@@ -6,10 +6,16 @@ import logging
 from concurrent.futures import ThreadPoolExecutor
 from extensions import limiter
 from middleware.auth import require_api_key
+from providers.multi_provider import ProvidersUnavailable
 
 logger = logging.getLogger(__name__)
 
 classification_bp = Blueprint("classification", __name__)
+
+NO_PROVIDER_MESSAGE = (
+    "The AI model is not available right now, and no built-in rule matches "
+    "this text. Please try again later."
+)
 
 
 class TicketRequest(BaseModel):
@@ -43,8 +49,16 @@ def classify():
     try:
         data = TicketRequest(**request.json)
         ticket = sanitize_text(data.ticket)
+        started = time.perf_counter()
         result = classifier.classify(ticket)
+        result["processing_time"] = round(time.perf_counter() - started, 4)
         return jsonify(result), 200
+    except ProvidersUnavailable:
+        logger.error("No provider could classify the ticket")
+        return (
+            jsonify({"error": NO_PROVIDER_MESSAGE}),
+            503,
+        )
     except ValidationError as e:
         return jsonify({"error": "Validation error", "details": e.errors()}), 400
     except Exception as e:
@@ -119,6 +133,10 @@ def batch_csv():
 
         tickets = [sanitize_text(str(t)) for t in df["ticket"].tolist() if pd.notna(t)]
 
+        if not tickets:
+            return jsonify({"error": "The 'ticket' column is empty"}), 400
+
+        started = time.perf_counter()
         results = [None] * len(tickets)
         errors = []
 
@@ -126,9 +144,13 @@ def batch_csv():
 
             def task(i, t):
                 try:
-                    results[i] = classifier.classify(t)
+                    results[i] = {**classifier.classify(t), "ticket": t}
+                except ProvidersUnavailable:
+                    errors.append(
+                        {"index": i, "ticket": t, "error": NO_PROVIDER_MESSAGE}
+                    )
                 except Exception as e:
-                    errors.append({"index": i, "error": str(e)})
+                    errors.append({"index": i, "ticket": t, "error": str(e)})
 
             futures = [executor.submit(task, i, t) for i, t in enumerate(tickets)]
             for f in futures:
@@ -140,6 +162,7 @@ def batch_csv():
                     "total": len(tickets),
                     "successful": len([r for r in results if r]),
                     "failed": len(errors),
+                    "processing_time": round(time.perf_counter() - started, 2),
                     "results": [r for r in results if r],
                     "errors": errors,
                 }

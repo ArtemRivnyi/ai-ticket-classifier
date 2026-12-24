@@ -1,16 +1,22 @@
+import csv
 import os
-import json
 import time
 from flask import Blueprint, render_template, jsonify
 
+from utils.rule_engine import RuleEngine
+
 main_bp = Blueprint("main", __name__)
+
+DATASET = os.path.join(
+    os.path.dirname(os.path.dirname(__file__)), "data", "test_dataset.csv"
+)
 
 
 @main_bp.route("/")
 def index():
     """Render the main page."""
-    demo_key = os.getenv("MASTER_API_KEY") or "local-master-key"
-    return render_template("index.html", demo_api_key=demo_key)
+    # The page source is public, so MASTER_API_KEY must never be rendered here
+    return render_template("index.html", demo_api_key="local-master-key")
 
 
 @main_bp.route("/about")
@@ -73,60 +79,42 @@ def cookies():
     return render_template("cookies.html")
 
 
+def _evaluate_rules():
+    """Classify the bundled dataset with the rule engine and time each ticket."""
+    engine = RuleEngine()
+    results = []
+    with open(DATASET, encoding="utf-8", newline="") as f:
+        for row in csv.DictReader(f):
+            started = time.perf_counter()
+            match = engine.classify(row["text"]) or {}
+            latency = time.perf_counter() - started
+            predicted = match.get("category")
+            results.append(
+                {
+                    "ticket": row["text"],
+                    "expected_category": row["expected_category"],
+                    "predicted_category": predicted or "No match",
+                    "confidence": match.get("confidence", 0),
+                    "latency": latency,
+                    "correct": predicted == row["expected_category"],
+                }
+            )
+
+    total = len(results)
+    correct = sum(r["correct"] for r in results)
+    return {
+        "provider": "rule_engine",
+        "accuracy": 100 * correct / total,
+        "total": total,
+        "correct": correct,
+        "avg_latency": sum(r["latency"] for r in results) / total,
+        "results": results,
+    }
+
+
 @main_bp.route("/api/v1/evaluation-results", methods=["GET"])
 @main_bp.route("/api/evaluation/results", methods=["GET"])
-def get_evaluation_results():
-    """Return precomputed evaluation benchmark metrics."""
-    data_file = os.path.join(
-        os.path.dirname(os.path.dirname(__file__)), "data", "evaluation_results.json"
-    )
-    if os.path.exists(data_file):
-        try:
-            with open(data_file, "r", encoding="utf-8") as f:
-                data = json.load(f)
-            return jsonify(data), 200
-        except Exception:
-            pass
-
-    return (
-        jsonify(
-            {
-                "accuracy": 93.3,
-                "total": 30,
-                "correct": 28,
-                "avg_latency": 0.245,
-                "results": [],
-            }
-        ),
-        200,
-    )
-
-
 @main_bp.route("/api/evaluation/run", methods=["POST", "GET"])
 def run_evaluation():
-    """Trigger evaluation run and return live benchmark results."""
-    data_file = os.path.join(
-        os.path.dirname(os.path.dirname(__file__)), "data", "evaluation_results.json"
-    )
-    if os.path.exists(data_file):
-        try:
-            with open(data_file, "r", encoding="utf-8") as f:
-                data = json.load(f)
-            if "metrics" in data:
-                data["metrics"]["timestamp"] = time.strftime("%Y-%m-%d %H:%M:%S")
-            return jsonify(data), 200
-        except Exception:
-            pass
-
-    return (
-        jsonify(
-            {
-                "accuracy": 93.3,
-                "total": 30,
-                "correct": 28,
-                "avg_latency": 0.245,
-                "results": [],
-            }
-        ),
-        200,
-    )
+    """Run the rule engine over the test dataset and return measured results."""
+    return jsonify(_evaluate_rules()), 200

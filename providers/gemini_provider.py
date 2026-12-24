@@ -14,6 +14,9 @@ from utils.prompt_formatter import format_classification_prompt
 
 logger = logging.getLogger(__name__)
 
+# Tried in order. GEMINI_MODEL, when set, goes first.
+DEFAULT_MODELS = ("gemini-3.5-flash-lite", "gemini-3.6-flash", "gemini-2.5-flash")
+
 
 class RateLimitError(Exception):
     def __init__(self, provider: str, retry_after: int = 60):
@@ -30,24 +33,36 @@ class GeminiClassifier:
 
         genai.configure(api_key=api_key)
 
-        # Try active Gemini models (2.5-flash primary, with fallbacks)
-        models_to_try = [
-            "gemini-2.5-flash",
-            "gemini-2.0-flash",
-            "gemini-1.5-flash",
-            "gemini-flash-latest",
+        # GenerativeModel() never contacts the API, so a retired model is only
+        # noticed on the first request. _generate() then moves to the next one.
+        self.model_names = [
+            m for m in dict.fromkeys([os.getenv("GEMINI_MODEL"), *DEFAULT_MODELS]) if m
         ]
-        self.model = None
-        for m_name in models_to_try:
-            try:
-                self.model = genai.GenerativeModel(m_name)
-                logger.info(f"Using {m_name}")
-                break
-            except Exception as e:
-                logger.warning(f"Failed to init model {m_name}: {e}")
+        self.model_name = self.model_names[0]
+        self.model = genai.GenerativeModel(self.model_name)
 
-        if not self.model:
-            self.model = genai.GenerativeModel("gemini-2.5-flash")
+    def _generate(self, prompt: str):
+        """Call the current model, moving on when Google has retired it."""
+        while True:
+            try:
+                return self.model.generate_content(
+                    prompt,
+                    generation_config={
+                        "temperature": 0.1,
+                        "top_p": 0.95,
+                        "top_k": 40,
+                        # Leaves room for models that count reasoning as output
+                        "max_output_tokens": 2048,
+                    },
+                )
+            except google_exceptions.NotFound:
+                position = self.model_names.index(self.model_name)
+                if position + 1 >= len(self.model_names):
+                    raise
+                retired = self.model_name
+                self.model_name = self.model_names[position + 1]
+                self.model = genai.GenerativeModel(self.model_name)
+                logger.warning(f"{retired} is unavailable, using {self.model_name}")
 
     @retry(
         stop=stop_after_attempt(2),
@@ -62,15 +77,7 @@ class GeminiClassifier:
                 ticket_text, provider="gemini", extra_examples=extra_examples
             )
 
-            response = self.model.generate_content(
-                prompt,
-                generation_config={
-                    "temperature": 0.1,
-                    "top_p": 0.95,
-                    "top_k": 40,
-                    "max_output_tokens": 500,
-                },
-            )
+            response = self._generate(prompt)
 
             result_text = response.text.strip()
 

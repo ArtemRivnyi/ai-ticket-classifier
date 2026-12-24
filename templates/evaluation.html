@@ -65,6 +65,10 @@
             background-color: #1e293b !important;
         }
 
+        .dark .divide-slate-200 > * {
+            border-color: #334155 !important;
+        }
+
         .theme-toggle {
             transition: transform 0.3s ease;
             cursor: pointer;
@@ -120,7 +124,7 @@
 
         <div class="text-center mb-8 sm:mb-12">
             <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900 mb-3">Model Evaluation</h1>
-            <p class="text-sm sm:text-base text-slate-600 max-w-2xl mx-auto">Performance metrics against a curated test dataset of 30 diverse enterprise IT tickets.</p>
+            <p class="text-sm sm:text-base text-slate-600 max-w-2xl mx-auto">The built-in rules classify 30 test tickets on the server each time you press the button. The AI model is not part of this test.</p>
             <div class="mt-6 flex flex-wrap justify-center items-center gap-4">
                 <button id="runEvalBtn"
                     class="bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white font-bold py-2.5 px-6 rounded-lg shadow-md transition transform hover:scale-105 flex items-center">
@@ -218,45 +222,35 @@
                 }
             } catch {}
 
-            // Function to update UI with data
+            const ms = seconds => `${(seconds * 1000).toFixed(2)} ms`;
+
             function updateUI(data) {
-                // Update Metrics
-                const acc = typeof data.accuracy === 'number' ? data.accuracy : 93.3;
-                document.getElementById('metricAccuracy').textContent = ${acc.toFixed(1)}%;
-                document.getElementById('metricTotal').textContent = data.total || (data.results ? data.results.length : 30);
-                document.getElementById('metricCorrect').textContent = data.correct !== undefined ? data.correct : 28;
-                const lat = typeof data.avg_latency === 'number' ? data.avg_latency : 0.245;
-                document.getElementById('metricLatency').textContent = ${lat.toFixed(3)}s;
+                document.getElementById('metricAccuracy').textContent = `${data.accuracy.toFixed(1)}%`;
+                document.getElementById('metricTotal').textContent = data.total;
+                document.getElementById('metricCorrect').textContent = data.correct;
+                document.getElementById('metricLatency').textContent = ms(data.avg_latency);
                 document.getElementById('lastRunTime').textContent = new Date().toLocaleTimeString();
 
-                // Update Table
                 const tbody = document.getElementById('resultsTableBody');
-                tbody.innerHTML = '';
-
-                const rows = data.results || [];
-                rows.forEach(row => {
+                tbody.replaceChildren(...data.results.map(row => {
                     const tr = document.createElement('tr');
-                    const isCorrect = row.correct;
-                    const ticketText = row.ticket || row.text || '';
-                    const expCat = row.expected_category || row.expected || '';
-                    const predCat = row.predicted_category || row.predicted || '';
-                    const conf = typeof row.confidence === 'number' ? (row.confidence * 100).toFixed(0) : '95';
-                    const latencyVal = typeof row.latency === 'number' ? row.latency.toFixed(3) : '0.120';
-
-                    tr.innerHTML = 
-                        <td class="px-4 sm:px-6 py-4 text-xs sm:text-sm text-slate-900 max-w-xs truncate" title=""></td>
-                        <td class="px-4 sm:px-6 py-4 text-xs sm:text-sm text-slate-500"></td>
-                        <td class="px-4 sm:px-6 py-4 text-xs sm:text-sm font-medium "></td>
-                        <td class="px-4 sm:px-6 py-4 text-xs sm:text-sm text-slate-500">%</td>
-                        <td class="px-4 sm:px-6 py-4 text-xs sm:text-sm text-slate-500">s</td>
-                        <td class="px-4 sm:px-6 py-4 whitespace-nowrap">
-                            <span class="px-2.5 py-0.5 inline-flex text-xs leading-5 font-semibold rounded-full ">
-                                
-                            </span>
-                        </td>
-                    ;
-                    tbody.appendChild(tr);
-                });
+                    const cells = [
+                        [row.ticket, 'text-slate-900 max-w-xs truncate'],
+                        [row.expected_category, 'text-slate-500'],
+                        [row.predicted_category, `font-medium ${row.correct ? 'text-green-600' : 'text-red-500'}`],
+                        [`${Math.round(row.confidence * 100)}%`, 'text-slate-500'],
+                        [ms(row.latency), 'text-slate-500 whitespace-nowrap'],
+                        [row.correct ? 'Correct' : 'Wrong', `font-semibold ${row.correct ? 'text-green-600' : 'text-red-500'}`]
+                    ];
+                    cells.forEach(([text, style], i) => {
+                        const td = document.createElement('td');
+                        td.className = `px-4 sm:px-6 py-4 text-xs sm:text-sm ${style}`;
+                        td.textContent = text;
+                        if (i === 0) td.title = text;
+                        tr.appendChild(td);
+                    });
+                    return tr;
+                }));
             }
 
             // Load existing results on startup
@@ -268,13 +262,7 @@
                 .then(data => {
                     updateUI(data);
                 })
-                .catch(err => {
-                    console.log('No previous evaluation results found, fetching fallback:', err);
-                    fetch('/api/evaluation/run')
-                        .then(r => r.ok ? r.json() : null)
-                        .then(d => { if (d) updateUI(d); })
-                        .catch(() => {});
-                });
+                .catch(err => console.error('Evaluation failed:', err));
 
             runBtn.addEventListener('click', async () => {
                 runBtn.disabled = true;

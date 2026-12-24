@@ -1,3 +1,31 @@
+// Shows a short message in the corner. Every page that loads this file can use it.
+function showToast(message, type = 'error') {
+    let container = document.getElementById('toast-container');
+    if (!container) {
+        container = document.createElement('div');
+        container.id = 'toast-container';
+        document.body.appendChild(container);
+    }
+
+    const toast = document.createElement('div');
+    toast.setAttribute('role', type === 'success' ? 'status' : 'alert');
+    toast.className = `toast w-full max-w-xs p-4 text-sm text-white rounded-lg shadow ${type === 'success' ? 'bg-green-600' : 'bg-red-600'}`;
+    toast.textContent = message;
+    container.appendChild(toast);
+
+    requestAnimationFrame(() => toast.classList.add('show'));
+    setTimeout(() => {
+        toast.classList.remove('show');
+        setTimeout(() => toast.remove(), 300);
+    }, 5000);
+}
+
+function escapeHtml(value) {
+    const div = document.createElement('div');
+    div.textContent = value;
+    return div.innerHTML.replace(/"/g, '&quot;');
+}
+
 document.addEventListener('DOMContentLoaded', () => {
     const form = document.getElementById('classifyForm');
     const ticketInput = document.getElementById('ticketText');
@@ -82,7 +110,7 @@ document.addEventListener('DOMContentLoaded', () => {
         { text: "Network Issue", description: "My internet connection keeps dropping every few minutes" },
         { text: "Password Reset", description: "I forgot my password and need to reset it" },
         { text: "Hardware Issue", description: "The printer is jammed and showing error code E503" },
-        { text: "Billing Query", description: "Need clarification on last month's invoice charges" }
+        { text: "Billing Query", description: "I was charged twice on last month's invoice" }
     ];
 
     const exampleButtonsContainer = document.getElementById('exampleButtonsContainer');
@@ -204,13 +232,18 @@ document.addEventListener('DOMContentLoaded', () => {
             if (skeletonLoader) skeletonLoader.classList.remove('hidden');
 
         } else {
-            if (btnText) btnText.textContent = 'Classify Ticket';
+            if (btnText) btnText.textContent = 'Analyze Ticket';
             if (btnSpinner) btnSpinner.classList.add('hidden');
             if (ticketInput) ticketInput.disabled = false;
 
             // Always hide skeleton when loading completes
             if (skeletonLoader) skeletonLoader.classList.add('hidden');
         }
+    }
+
+    function formatLatency(seconds) {
+        if (typeof seconds !== 'number') return '-';
+        return seconds < 1 ? `${Math.max(1, Math.round(seconds * 1000))} ms` : `${seconds.toFixed(1)} s`;
     }
 
     function displayResult(data) {
@@ -262,17 +295,18 @@ document.addEventListener('DOMContentLoaded', () => {
         // Priority color
         const priorityEl = document.getElementById('resPriority');
         if (priorityEl) {
-            priorityEl.textContent = data.priority || 'Medium';
-            if (data.priority === 'High' || data.priority === 'Critical') {
-                priorityEl.className = 'inline-flex items-center px-3 py-1 rounded-lg text-base font-medium bg-red-100 text-red-800';
-            } else if (data.priority === 'Medium') {
-                priorityEl.className = 'inline-flex items-center px-3 py-1 rounded-lg text-base font-medium bg-yellow-100 text-yellow-800';
+            const priority = (data.priority || 'medium').toLowerCase();
+            priorityEl.textContent = priority;
+            if (priority === 'high' || priority === 'critical') {
+                priorityEl.className = 'mt-2 mx-auto w-fit capitalize px-3 py-1 rounded-lg text-base font-medium bg-red-100 text-red-800';
+            } else if (priority === 'medium') {
+                priorityEl.className = 'mt-2 mx-auto w-fit capitalize px-3 py-1 rounded-lg text-base font-medium bg-yellow-100 text-yellow-800';
             } else {
-                priorityEl.className = 'inline-flex items-center px-3 py-1 rounded-lg text-base font-medium bg-green-100 text-green-800';
+                priorityEl.className = 'mt-2 mx-auto w-fit capitalize px-3 py-1 rounded-lg text-base font-medium bg-green-100 text-green-800';
             }
         }
 
-        if (document.getElementById('resTime')) document.getElementById('resTime').textContent = `${(data.processing_time || 0).toFixed(3)}s`;
+        if (document.getElementById('resTime')) document.getElementById('resTime').textContent = formatLatency(data.processing_time);
         if (document.getElementById('resProvider')) document.getElementById('resProvider').textContent = data.provider || 'AI';
         if (document.getElementById('resReqId')) {
             document.getElementById('resReqId').textContent = data.request_id || '';
@@ -288,10 +322,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 highlightedTicketContainer.classList.add('hidden');
             }
         }
-
-        // Reset feedback section
-        if (document.getElementById('feedbackSection')) document.getElementById('feedbackSection').classList.remove('hidden');
-        if (document.getElementById('feedbackConfirmation')) document.getElementById('feedbackConfirmation').classList.add('hidden');
     }
 
     // History Management
@@ -305,7 +335,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const historyItem = {
                 text: text,
                 category: data.category || 'Unknown',
-                priority: data.priority || 'Medium',
+                priority: (data.priority || 'medium').toLowerCase(),
                 timestamp: new Date().toISOString()
             };
 
@@ -345,22 +375,23 @@ document.addEventListener('DOMContentLoaded', () => {
             const el = document.createElement('div');
             el.className = 'bg-white p-4 rounded-xl border border-slate-100 shadow-sm hover:shadow-md transition';
 
-            let priorityColor = 'bg-gray-100 text-gray-800';
-            if (item.priority === 'High' || item.priority === 'Critical') priorityColor = 'bg-red-100 text-red-800';
-            else if (item.priority === 'Medium') priorityColor = 'bg-yellow-100 text-yellow-800';
+            const priority = (item.priority || 'medium').toLowerCase();
+            let priorityColor;
+            if (priority === 'high' || priority === 'critical') priorityColor = 'bg-red-100 text-red-800';
+            else if (priority === 'medium') priorityColor = 'bg-yellow-100 text-yellow-800';
             else priorityColor = 'bg-green-100 text-green-800';
 
             el.innerHTML = `
                 <div class="flex justify-between items-start mb-2">
                     <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-indigo-100 text-indigo-800">
-                        ${item.category}
+                        ${escapeHtml(item.category)}
                     </span>
                     <span class="text-xs text-slate-400">${date}</span>
                 </div>
-                <p class="text-slate-600 text-sm line-clamp-2 mb-3" title="${item.text}">${item.text}</p>
+                <p class="text-slate-600 text-sm line-clamp-2 mb-3" title="${escapeHtml(item.text)}">${escapeHtml(item.text)}</p>
                 <div class="flex items-center justify-between">
-                    <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${priorityColor}">
-                        ${item.priority}
+                    <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium capitalize ${priorityColor}">
+                        ${escapeHtml(priority)}
                     </span>
                 </div>
             `;
@@ -373,35 +404,6 @@ document.addEventListener('DOMContentLoaded', () => {
         renderHistory([]);
         showToast('History cleared', 'success');
     }
-
-    // Expose sendFeedback to global scope
-    window.sendFeedback = async function (isCorrect) {
-        const feedbackConfirm = document.getElementById('feedbackConfirmation');
-        if (feedbackConfirm) feedbackConfirm.classList.remove('hidden');
-
-        const reqId = document.getElementById('resReqId') ? document.getElementById('resReqId').textContent : '';
-        const ticketText = document.getElementById('ticketText') ? document.getElementById('ticketText').value : '';
-        const category = document.getElementById('resCategory') ? document.getElementById('resCategory').textContent : '';
-
-        try {
-            await fetch('/api/feedback', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify({
-                    request_id: reqId,
-                    ticket: ticketText,
-                    predicted: category,
-                    correct: isCorrect
-                })
-            });
-            showToast('Thanks for your feedback!', 'success');
-        } catch (error) {
-            console.error('Error sending feedback:', error);
-            showToast('Failed to save feedback', 'error');
-        }
-    };
 
     // Expose tryExample to global scope
     window.tryExample = function (text) {
@@ -473,7 +475,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     const batchSummary = document.getElementById('batchSummary');
 
                     if (batchContainer && batchList) {
-                        if (batchSummary) batchSummary.textContent = `Processed ${data.total} tickets (${data.successful} success, ${data.failed} failed) in ${data.processing_time}s`;
+                        if (batchSummary) batchSummary.textContent = `Processed ${data.total} tickets (${data.successful} classified, ${data.failed} failed)`;
                         batchList.innerHTML = '';
 
                         // Combine results and errors for display
@@ -492,16 +494,16 @@ document.addEventListener('DOMContentLoaded', () => {
                             if (item.status === 'success') {
                                 div.innerHTML = `
                                     <div class="flex justify-between mb-1">
-                                        <span class="font-semibold text-slate-900 dark:text-white">${item.category}</span>
+                                        <span class="font-semibold text-slate-900 dark:text-white">${escapeHtml(item.category)}</span>
                                         <span class="text-xs text-slate-500">${(item.confidence * 100).toFixed(0)}%</span>
                                     </div>
-                                    <p class="text-slate-600 dark:text-slate-400 truncate">${item.ticket || 'Ticket text'}</p>
+                                    <p class="text-slate-600 dark:text-slate-400 truncate">${escapeHtml(item.ticket)}</p>
                                 `;
                             } else {
                                 div.innerHTML = `
                                     <div class="font-semibold text-red-600 dark:text-red-400 mb-1">Error</div>
-                                    <p class="text-slate-600 dark:text-slate-400 truncate">${item.ticket || 'Ticket text'}</p>
-                                    <p class="text-xs text-red-500 mt-1">${item.error}</p>
+                                    <p class="text-slate-600 dark:text-slate-400 truncate">${escapeHtml(item.ticket)}</p>
+                                    <p class="text-xs text-red-500 mt-1">${escapeHtml(item.error)}</p>
                                 `;
                             }
                             batchList.appendChild(div);
