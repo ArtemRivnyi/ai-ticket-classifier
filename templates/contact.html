@@ -144,27 +144,20 @@
                 <div>
                     <label for="name"
                         class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Name</label>
-                    <input type="text" id="name"
+                    <input type="text" id="name" required
                         class="w-full px-4 py-2 border border-slate-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent bg-white dark:bg-slate-700 dark:text-white transition-colors"
                         placeholder="Your Name">
                 </div>
                 <div>
-                    <label for="email"
-                        class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Email</label>
-                    <input type="email" id="email"
-                        class="w-full px-4 py-2 border border-slate-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent bg-white dark:bg-slate-700 dark:text-white transition-colors"
-                        placeholder="you@example.com">
-                </div>
-                <div>
                     <label for="message"
                         class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Message</label>
-                    <textarea id="message" rows="4"
+                    <textarea id="message" rows="4" required
                         class="w-full px-4 py-2 border border-slate-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent bg-white dark:bg-slate-700 dark:text-white transition-colors"
                         placeholder="How can we help?"></textarea>
                 </div>
                 <button type="submit"
                     class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 px-6 rounded-lg shadow-lg transition transform hover:scale-[1.02]">
-                    Send Message
+                    Open in mail app
                 </button>
             </form>
         </div>
@@ -185,47 +178,12 @@
         // Contact Form Handling
         const contactForm = document.getElementById('contactForm');
         if (contactForm) {
-            contactForm.addEventListener('submit', async (e) => {
+            contactForm.addEventListener('submit', (e) => {
                 e.preventDefault();
-
-                const submitBtn = contactForm.querySelector('button[type="submit"]');
-                const originalText = submitBtn.innerText;
-
-                // Set loading state
-                submitBtn.disabled = true;
-                submitBtn.innerText = 'Sending...';
-
-                const formData = {
-                    name: document.getElementById('name').value,
-                    email: document.getElementById('email').value,
-                    message: document.getElementById('message').value
-                };
-
-                try {
-                    const response = await fetch('/api/contact', {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json'
-                        },
-                        body: JSON.stringify(formData)
-                    });
-
-                    const result = await response.json();
-
-                    if (response.ok) {
-                        alert('Message sent successfully! We will get back to you soon.');
-                        contactForm.reset();
-                    } else {
-                        alert(result.error || 'Failed to send message. Please try again.');
-                    }
-                } catch (error) {
-                    console.error('Error:', error);
-                    alert('An error occurred. Please try again later.');
-                } finally {
-                    // Reset loading state
-                    submitBtn.disabled = false;
-                    submitBtn.innerText = originalText;
-                }
+                const name = document.getElementById('name').value.trim();
+                const message = document.getElementById('message').value.trim();
+                const subject = encodeURIComponent(`TicketAI: message from ${name}`);
+                window.location.href = `mailto:ticketiq.ai@gmail.com?subject=${subject}&body=${encodeURIComponent(message)}`;
             });
         }
     </script>

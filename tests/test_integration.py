@@ -133,7 +133,7 @@ def test_real_error_handling(client, headers, api_key):
         "/api/v1/classify", json={"ticket": long_ticket}, headers=headers
     )
     # Should either work (if sanitized) or return 400
-    assert response.status_code in [200, 400, 429, 500]
+    assert response.status_code in [200, 400, 429, 500, 503]
 
 
 def test_real_rate_limiting_info(client, app, mocker, headers, api_key):

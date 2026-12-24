@@ -28,6 +28,10 @@ from utils.prompt_formatter import format_classification_prompt
 from tenacity import retry, stop_after_attempt, wait_exponential
 
 
+class ProvidersUnavailable(Exception):
+    """No AI provider answered and no rule matched the ticket"""
+
+
 class CircuitState(Enum):
     """Circuit breaker states"""
 
@@ -143,14 +147,15 @@ class MultiProvider:
         # 2. Try OpenAI
         if self.openai_available:
             try:
-                return self.openai_circuit.call(self.classify_with_openai, ticket_text)
+                result = self.openai_circuit.call(
+                    self.classify_with_openai, ticket_text
+                )
+                return self._with_priority(result, ticket_text)
             except Exception as e:
                 logger.warning(f"OpenAI failed: {e}")
 
         # 3. Try Rule Engine as FALLBACK
-        logger.info(
-            "⚠️ AI providers failed or unavailable, falling back to Rule Engine"
-        )
+        logger.info("⚠️ AI providers failed or unavailable, falling back to Rule Engine")
         rule_match = self.rule_classifier.classify(ticket_text)
         if rule_match:
             logger.info(f"✅ Rule Engine matched (fallback): {rule_match['category']}")
@@ -166,11 +171,12 @@ class MultiProvider:
                 "provider": "fallback_rule_engine",
             }
             return self._post_process_result(fallback_result, ticket_text)
-        raise Exception("All providers failed")
+        raise ProvidersUnavailable("All providers failed")
 
     def classify_with_gemini(self, ticket_text: str, extra_examples: str = "") -> Dict:
         """Classify using Gemini provider"""
-        return self.gemini_classifier.classify(ticket_text, extra_examples)
+        result = self.gemini_classifier.classify(ticket_text, extra_examples)
+        return self._with_priority(result, ticket_text)
 
     @retry(
         stop=stop_after_attempt(3), wait=wait_exponential(multiplier=1, min=2, max=10)
@@ -227,6 +233,13 @@ class MultiProvider:
         except Exception as e:
             logger.error(f"OpenAI classification failed: {e}")
             raise
+
+    def _with_priority(self, result: Dict, ticket_text: str) -> Dict:
+        """AI providers return no priority, so derive it like the rules do"""
+        if not result.get("priority"):
+            processed = self._post_process_result(dict(result), ticket_text)
+            result["priority"] = processed["priority"]
+        return result
 
     def _post_process_result(self, result: Dict, ticket_text: str) -> Dict:
         """Normalize category names and apply blacklist corrections"""

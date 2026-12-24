@@ -114,35 +114,11 @@
         <div class="text-center mb-12 sm:mb-16">
             <h1 class="text-3xl sm:text-4xl font-extrabold text-slate-900 mb-4">How it <span class="gradient-text">Works</span></h1>
             <p class="text-base sm:text-lg text-slate-600 max-w-2xl mx-auto">
-                A resilient hybrid topology combining sub-millisecond deterministic rules with Google Gemini 2.0 Flash reasoning and automatic failover.
+                Google Gemini classifies each ticket. Built-in keyword rules take over when no AI model answers.
             </p>
         </div>
 
-        <!-- Step 1: Rule Engine -->
-        <div
-            class="bg-white rounded-2xl shadow-sm border border-slate-100 p-6 sm:p-8 mb-8 flex flex-col md:flex-row gap-6 sm:gap-8 items-center">
-            <div class="md:w-1/3 text-center">
-                <div
-                    class="w-16 h-16 sm:w-20 sm:h-20 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/50 rounded-2xl flex items-center justify-center mx-auto mb-3 shadow-sm">
-                    <svg class="w-8 h-8 sm:w-10 sm:h-10 text-amber-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
-                    </svg>
-                </div>
-                <h3 class="font-bold text-lg sm:text-xl text-slate-800">1. Fast Rule Engine</h3>
-            </div>
-            <div class="md:w-2/3">
-                <p class="text-slate-600 mb-4 text-sm sm:text-base">
-                    Every ticket first passes through a high-speed compiled <strong>Regex &amp; Heuristics Engine</strong>. It evaluates deterministic patterns (e.g. password resets, HTTP 500 errors, billing queries) with zero cloud API overhead.
-                </p>
-                <ul class="list-disc list-inside text-slate-600 space-y-1 text-xs sm:text-sm">
-                    <li><strong>Latency:</strong> &lt; 10ms execution time</li>
-                    <li><strong>Cost:</strong> .00 / free operational overhead</li>
-                    <li><strong>Use Case:</strong> High-frequency, deterministic customer inquiries</li>
-                </ul>
-            </div>
-        </div>
-
-        <!-- Step 2: AI Classification -->
+        <!-- Step 1: AI Classification -->
         <div
             class="bg-white rounded-2xl shadow-sm border border-slate-100 p-6 sm:p-8 mb-8 flex flex-col md:flex-row gap-6 sm:gap-8 items-center">
             <div class="md:w-1/3 text-center">
@@ -152,17 +128,31 @@
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z"/>
                     </svg>
                 </div>
-                <h3 class="font-bold text-lg sm:text-xl text-slate-800">2. AI Inference Engine</h3>
+                <h3 class="font-bold text-lg sm:text-xl text-slate-800">1. AI model</h3>
             </div>
             <div class="md:w-2/3">
-                <p class="text-slate-600 mb-4 text-sm sm:text-base">
-                    If no static rule short-circuits, the ticket is dispatched to <strong>Google Gemini 2.0 Flash</strong> for contextual semantic analysis, tone evaluation, and urgency classification.
+                <p class="text-slate-600 text-sm sm:text-base">
+                    The ticket text goes to <strong>Google Gemini</strong>, which returns a category and subcategory. If Gemini fails and an OpenAI key is configured, OpenAI is asked next. After repeated failures a provider is skipped for a minute.
                 </p>
-                <ul class="list-disc list-inside text-slate-600 space-y-1 text-xs sm:text-sm">
-                    <li><strong>Inference Speed:</strong> ~350–500ms p95 response time</li>
-                    <li><strong>Resilience:</strong> Automated Circuit Breaker failover to OpenAI GPT-4 on upstream 429/503 errors</li>
-                    <li><strong>Intelligence:</strong> Resolves ambiguous tickets (e.g. "display flickering after update" &rarr; Hardware/Driver Issue)</li>
-                </ul>
+            </div>
+        </div>
+
+        <!-- Step 2: Rule Engine -->
+        <div
+            class="bg-white rounded-2xl shadow-sm border border-slate-100 p-6 sm:p-8 mb-8 flex flex-col md:flex-row gap-6 sm:gap-8 items-center">
+            <div class="md:w-1/3 text-center">
+                <div
+                    class="w-16 h-16 sm:w-20 sm:h-20 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/50 rounded-2xl flex items-center justify-center mx-auto mb-3 shadow-sm">
+                    <svg class="w-8 h-8 sm:w-10 sm:h-10 text-amber-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+                    </svg>
+                </div>
+                <h3 class="font-bold text-lg sm:text-xl text-slate-800">2. Rule fallback</h3>
+            </div>
+            <div class="md:w-2/3">
+                <p class="text-slate-600 text-sm sm:text-base">
+                    If no AI model answers, the ticket goes through keyword and pattern rules (for example password resets, HTTP 500 errors and billing questions). They run on the server and need no paid API. The <a href="/evaluation" class="text-indigo-500 hover:underline">Evaluation page</a> runs them on 30 test tickets.
+                </p>
             </div>
         </div>
 
@@ -176,20 +166,20 @@
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
                     </svg>
                 </div>
-                <h3 class="font-bold text-lg sm:text-xl text-slate-800">3. Structured Schema</h3>
+                <h3 class="font-bold text-lg sm:text-xl text-slate-800">3. JSON response</h3>
             </div>
             <div class="md:w-2/3 w-full">
                 <p class="text-slate-600 mb-4 text-sm sm:text-base">
-                    Standardized, strictly-validated Pydantic output schema ready for seamless integration into enterprise ticketing pipelines (Jira, Zendesk, Linear).
+                    The API answers with JSON that another system can read:
                 </p>
                 <div class="bg-slate-900 rounded-xl p-4 text-xs text-slate-300 font-mono overflow-x-auto border border-slate-800">
 <pre>{
   "category": "Hardware Issue",
-  "priority": "High",
-  "confidence": 0.98,
-  "suggested_team": "IT Support",
-  "execution_path": "gemini-2.0-flash",
-  "latency_ms": 348
+  "subcategory": "Device Malfunction",
+  "priority": "high",
+  "confidence": 0.8,
+  "provider": "rule_engine",
+  "processing_time": 0.0004
 }</pre>
                 </div>
             </div>

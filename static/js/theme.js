@@ -5,7 +5,7 @@
  */
 
 (function() {
-    const savedTheme = localStorage.getItem('theme') || 'light';
+    const savedTheme = localStorage.getItem('theme') || 'dark';
     const root = document.documentElement;
     
     // Apply theme immediately (this script should be in <head>)

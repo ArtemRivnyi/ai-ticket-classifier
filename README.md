@@ -9,7 +9,7 @@
   <img src="https://img.shields.io/badge/Google_Gemini-8E75B2?style=for-the-badge&logo=google-gemini&logoColor=white" />
 </p>
 
-**Enterprise-grade AI support ticket classification API** powered by Google Gemini 2.0 Flash with OpenAI GPT-4 fallback.
+**AI support ticket classification API** built on Google Gemini, with OpenAI and built-in rules as fallbacks.
 
 ---
 
@@ -30,7 +30,7 @@
 
 ## ✨ Key Features
 
-- **Multi-Provider AI**: Primary processing via Google Gemini 2.0 Flash, with automatic fallback to OpenAI GPT-4 for enhanced resilience.
+- **Multi-Provider AI**: Primary processing via Google Gemini, then OpenAI (if a key is set), then built-in rules.
 - **Batch Processing**: Classify up to 100 tickets in a single API call or upload a CSV file.
 - **Enterprise Security**:
     - **Rate Limiting**: Redis-backed rate limiting (IP + API Key).
@@ -100,7 +100,7 @@ graph TB
 | Category | Technologies |
 | :--- | :--- |
 | **Backend** | Python 3.12, Flask 3.0, Gunicorn |
-| **AI/ML** | Google Gemini 2.0 Flash, OpenAI GPT-4 |
+| **AI/ML** | Google Gemini, OpenAI |
 | **Database** | Redis (caching, rate limiting) |
 | **Monitoring** | Prometheus, Sentry, Structlog |
 | **DevOps** | Docker, GitHub Actions, Render |
